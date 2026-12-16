@@ -18,7 +18,7 @@ noctalia msg plugins enable carcuevas/pritunl-manager
 
 Open **Settings → Bar** and add **Pritunl Manager**. The widget type in `config.toml` is `carcuevas/pritunl-manager:bar`.
 
-Click the shield to manage profiles. Paste a `pritunl://` URL to add a profile, then choose WireGuard or OpenVPN from its row. When switching, the plugin asks the client to stop other active Pritunl profiles before starting the selected one. If the client requests single sign-on, the widget opens the browser and offers an **Open sign-on link** button. Device approval prompts offer to copy the registration key for your VPN administrator. Middle-click the widget to refresh. Set the default protocol and refresh interval under **Settings → Plugins → Pritunl Manager**.
+Click the **P** to manage profiles. A filled circle around the **P** indicates an active connection. Paste a `pritunl://` URL to add a profile, then choose WireGuard or OpenVPN from its row. When switching, the plugin asks the client to stop other active Pritunl profiles before starting the selected one. If the client requests single sign-on, the widget opens the browser and offers an **Open sign-on link** button. Device approval prompts offer to copy the registration key for your VPN administrator. Middle-click the widget to refresh. Set the default protocol and refresh interval under **Settings → Plugins → Pritunl Manager**.
 
 ## The other Omarchy widgets
 

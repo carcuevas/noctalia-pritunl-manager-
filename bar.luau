@@ -9,7 +9,7 @@ local function render(state)
     end
   end
 
-  barWidget.setGlyph(connected and "shield-check" or "shield-lock")
+  barWidget.setGlyph(connected and "circle-letter-p-filled" or "letter-p")
   barWidget.setTooltip(state.error and state.error ~= "" and state.error
     or connected and ("Pritunl: " .. connected)
     or state.hasSso and "Pritunl: Sign-on required"
