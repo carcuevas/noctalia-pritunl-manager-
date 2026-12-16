@@ -33,11 +33,11 @@ local function profileCard(profile)
   local mode = modes[id] or defaultMode
   local pending = id == state.pendingId
   local active = profile.connected or pending
-  local awaitingApproval = profile.registrationKey ~= ""
+  local registrationKey = profile.registrationKey or ""
   local enabled = not state.busy
   local details = profile.connected and "Connected"
     or pending and (state.hasSso and "Sign-on required" or "Connecting…")
-    or awaitingApproval and "Device approval required"
+    or registrationKey ~= "" and "Device approval required"
     or "Disconnected"
 
   local controls = {}
@@ -68,7 +68,7 @@ local function profileCard(profile)
     table.insert(controls, ui.select({
       options = { "WireGuard", "OpenVPN" },
       selectedIndex = mode == "ovpn" and 1 or 0,
-      enabled = enabled and not awaitingApproval,
+      enabled = enabled,
       onChange = function(index)
         modes[id] = tonumber(index) == 1 and "ovpn" or "wg"
         render()
@@ -76,7 +76,7 @@ local function profileCard(profile)
     }))
     table.insert(controls, ui.button({
       text = "Connect",
-      enabled = enabled and not awaitingApproval,
+      enabled = enabled,
       onClick = function() send("connect", id, mode) end,
     }))
     table.insert(controls, ui.button({
@@ -93,18 +93,22 @@ local function profileCard(profile)
   local rows = {
     ui.label({ text = profile.name, fontWeight = "bold", maxLines = 1 }),
     ui.label({ text = details, color = profile.connected and "primary" or "on_surface_variant" }),
-    ui.row({ gap = 6 }, controls),
   }
-  if awaitingApproval then
-    table.insert(rows, ui.button({
-      text = "Copy device registration key",
-      onClick = function()
-        if noctalia.copyToClipboard(profile.registrationKey, "text/plain") then
-          noctalia.notify("Pritunl", "Registration key copied. Send it to your VPN administrator.")
-        end
-      end,
+  if registrationKey ~= "" then
+    table.insert(rows, ui.column({ key = "registration", gap = 6, padding = 8, fill = "surface", radius = 6 }, {
+      ui.label({ text = "Device registration key" }),
+      ui.label({ text = registrationKey, fontWeight = "bold", color = "primary" }),
+      ui.button({
+        text = "Copy registration key",
+        onClick = function()
+          if noctalia.copyToClipboard(registrationKey, "text/plain") then
+            noctalia.notify("Pritunl", "Registration key copied.")
+          end
+        end,
+      }),
     }))
   end
+  table.insert(rows, ui.row({ key = "controls", gap = 6 }, controls))
 
   return ui.column({ key = id, gap = 6, padding = 10, fill = "surface_variant", radius = 8 }, rows)
 end

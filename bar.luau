@@ -10,6 +10,7 @@ local function render(state)
   end
 
   barWidget.setGlyph(connected and "circle-letter-p-filled" or "letter-p")
+  barWidget.setGlyphColor(connected and "#F04444" or "on_surface")
   barWidget.setTooltip(state.error and state.error ~= "" and state.error
     or connected and ("Pritunl: " .. connected)
     or state.hasSso and "Pritunl: Sign-on required"

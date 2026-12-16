@@ -8,8 +8,10 @@ local refreshing = false
 local status = ""
 local pendingId = nil
 local pendingUntil = 0
+local pendingRegistrationKey = ""
 local ssoUrl = nil
 local nextRefresh = 0
+local settleUntil = 0
 local profileRevision = 0
 
 local function publish()
@@ -35,6 +37,7 @@ end
 local function clearPending()
   pendingId = nil
   pendingUntil = 0
+  pendingRegistrationKey = ""
   ssoUrl = nil
 end
 
@@ -66,11 +69,12 @@ local function listProfiles(done)
         done(nil, "Pritunl returned an invalid profile.")
         return
       end
+      local key = profile.registration_key
       table.insert(entries, {
         id = profile.id,
         name = type(profile.name) == "string" and profile.name ~= "" and profile.name or profile.id,
         connected = profile.connected == true,
-        registrationKey = type(profile.registration_key) == "string" and profile.registration_key or "",
+        registrationKey = (type(key) == "string" or type(key) == "number") and tostring(key) or "",
       })
     end
     done(entries, "")
@@ -82,16 +86,25 @@ end
 
 local function applyList(entries, err)
   listError = err
-  profiles = entries or {}
-  if not pendingId or not entries then
+  if not entries then
+    return
+  end
+  profiles = entries
+  if not pendingId then
     return
   end
 
   local pending = findProfile(pendingId)
   if not pending or pending.connected then
     clearPending()
+  elseif pending.registrationKey ~= "" and pending.registrationKey ~= pendingRegistrationKey then
+    clearPending()
   elseif os.time() >= pendingUntil then
-    actionError = ssoUrl and "Single sign-on did not complete." or "Pritunl did not report an active connection."
+    if ssoUrl then
+      actionError = "Single sign-on did not complete."
+    elseif pending.registrationKey == "" then
+      actionError = "Pritunl did not report an active connection."
+    end
     clearPending()
   end
 end
@@ -101,7 +114,8 @@ local function refresh()
     return
   end
   refreshing = true
-  nextRefresh = os.time() + (pendingId and 2 or noctalia.getConfig("refresh_seconds") or 10)
+  local now = os.time()
+  nextRefresh = now + ((pendingId or now < settleUntil) and 2 or noctalia.getConfig("refresh_seconds") or 10)
   local revision = profileRevision
   listProfiles(function(entries, err)
     refreshing = false
@@ -140,31 +154,43 @@ local function openSignOn()
   end
 end
 
-local function startProfile(id, mode)
+local function startProfile(profile, mode)
+  local id = profile.id
   status = mode == "ovpn" and "Starting OpenVPN…" or "Starting WireGuard…"
   publish()
-  run({ "pritunl-client", "start", "-m", mode, id }, "Could not start the Pritunl profile.", function(result)
+  local launched = noctalia.runAsync({ "pritunl-client", "start", "-m", mode, id }, function(result)
+    -- The daemon can report a registration key after the start command exits.
+    settleUntil = os.time() + 8
+    if result.exitCode ~= 0 or result.timedOut then
+      finish("Could not start the Pritunl profile.")
+      return
+    end
     local output = result.stdout .. "\n" .. result.stderr
     ssoUrl = output:match("Single sign%-on authentication required[^\n]*\n%s*(https?://[^%s]+)")
     pendingId = id
     pendingUntil = os.time() + (ssoUrl and 300 or 20)
+    pendingRegistrationKey = profile.registrationKey
     finish()
     openSignOn()
   end)
+  if not launched then
+    finish("Could not start pritunl-client.")
+  end
 end
 
-local function connectProfile(id, mode)
+local function connectProfile(profile, mode)
+  local id = profile.id
   local toStop = {}
-  for _, profile in ipairs(profiles) do
-    if profile.id ~= id and (profile.connected or profile.id == pendingId) then
-      table.insert(toStop, profile.id)
+  for _, other in ipairs(profiles) do
+    if other.id ~= id and (other.connected or other.id == pendingId) then
+      table.insert(toStop, other.id)
     end
   end
 
   local function stopNext(index)
     local otherId = toStop[index]
     if not otherId then
-      startProfile(id, mode)
+      startProfile(profile, mode)
       return
     end
 
@@ -229,19 +255,23 @@ local function onCommand(command)
   publish()
   listProfiles(function(entries, err)
     applyList(entries, err)
+    if not entries then
+      finish(err)
+      return
+    end
     local profile = findProfile(command.id)
     if not profile then
-      finish(entries and "The profile is no longer available." or err)
+      finish("The profile is no longer available.")
       return
     end
 
     local active = profile.connected or profile.id == pendingId
     if action == "connect" then
-      if active or profile.registrationKey ~= "" then
-        finish("The profile is active or awaiting device approval.")
+      if active then
+        finish("The profile is already active.")
         return
       end
-      connectProfile(profile.id, command.mode == "ovpn" and "ovpn" or "wg")
+      connectProfile(profile, command.mode == "ovpn" and "ovpn" or "wg")
     elseif action == "disconnect" then
       status = "Disconnecting…"
       publish()
