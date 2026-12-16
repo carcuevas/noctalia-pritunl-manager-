@@ -1,0 +1,48 @@
+id = "carcuevas/pritunl-manager"
+name = "Pritunl Manager"
+version = "1.0.0"
+plugin_api = 24
+author = "Kajo"
+license = "MIT"
+icon = "shield-lock"
+description = "Manage Pritunl profiles and connect over WireGuard or OpenVPN from the bar."
+tags = ["bar", "network", "panel", "service"]
+dependencies = ["pritunl-client", "xdg-open"]
+
+[[setting]]
+key = "default_mode"
+type = "select"
+label_key = "settings.default_mode"
+default = "wg"
+options = [
+  { value = "wg", label_key = "settings.wireguard" },
+  { value = "ovpn", label_key = "settings.openvpn" },
+]
+
+[[setting]]
+key = "refresh_seconds"
+type = "int"
+label_key = "settings.refresh_seconds"
+default = 10
+min = 5
+max = 300
+step = 5
+
+[[service]]
+id = "service"
+entry = "service.luau"
+
+[[widget]]
+id = "bar"
+entry = "bar.luau"
+
+[widget.actions]
+middle = "none"
+
+[[panel]]
+id = "panel"
+entry = "panel.luau"
+width = 440
+height = 430
+placement = "attached"
+open_near_click = true

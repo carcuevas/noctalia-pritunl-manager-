@@ -1,0 +1,6 @@
+{
+  "settings.default_mode": "Default protocol",
+  "settings.wireguard": "WireGuard",
+  "settings.openvpn": "OpenVPN",
+  "settings.refresh_seconds": "Profile refresh interval (seconds)"
+}
